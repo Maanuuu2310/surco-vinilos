@@ -90,6 +90,10 @@ export async function leerFicha(id, clave) {
     catno: f.labels?.[0]?.catno || '',
     portada: web(foto?.uri),
     precio: typeof f.lowest_price === 'number' ? f.lowest_price : null,
+    copias: f.num_for_sale ?? null,
+    visto: Date.now(),
+    codigo: String(f.identifiers?.find((i) => i.type === 'Barcode')?.value || '').replace(/\D/g, ''),
+    fotos: [foto, ...(f.images || []).filter((i) => i !== foto)].map((i) => web(i?.uri)).filter(Boolean).slice(0, 14),
     pistas: (f.tracklist || []).filter((p) => p.type_ === 'track').map((p) => ({ n: p.position, t: p.title, d: p.duration })),
     vinilo: leerVinilo(f.formats || []),
   };

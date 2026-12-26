@@ -36,31 +36,22 @@ export function fondoDisco({ colores, patron }, semilla) {
   return c[0];
 }
 
-export function disco(vinilo, semilla, portada) {
-  const conFoto = vinilo.patron === 'foto' && portada;
+// Coloca la foto de forma que el círculo { x, y, r } llene su hueco redondo.
+export function recorte(e, clase = 'galleta') {
+  const ancho = 100 / (2 * e.r), alto = ancho / e.a;
+  return `<span class="${clase}"><img src="${esc(e.url)}" alt="" decoding="async" referrerpolicy="no-referrer" style="width:${ancho.toFixed(2)}%;height:${alto.toFixed(2)}%;left:${(50 - e.x * ancho).toFixed(2)}%;top:${(50 - e.y * alto).toFixed(2)}%"></span>`;
+}
+
+// real: usa la foto de la etiqueta. En la lista basta con la portada, que ya está cargada.
+export function disco(d, real) {
+  const { vinilo, portada, etiqueta: e } = d, foto = vinilo.patron === 'foto';
+  let dentro = '';
+  if (foto) dentro = real && e?.entera ? recorte(e, 'galleta entera') : portada ? `<span class="galleta entera">${imagen(portada)}</span>` : '';
+  else dentro = real && e && !e.entera ? `<span class="galleta">${portada ? imagen(portada) : ''}</span>${recorte(e)}` : `<span class="galleta">${portada ? imagen(portada) : ''}</span>`;
   // La portada va como <img> para no meter direcciones externas dentro de un estilo.
-  return `<span class="disco${conFoto ? ' foto' : ''}" style="background:${fondoDisco(vinilo, semilla)}">${conFoto ? imagen(portada) : ''}</span>`;
+  return `<span class="disco${foto ? ' foto' : ''}"><span class="giro" style="background:${fondoDisco(vinilo, d.discogsId)}">${dentro}</span></span>`;
 }
 
 export const imagen = (url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 
-export const funda = (d) => `<span class="funda"><span class="cubierta">Sin foto${d.portada ? imagen(d.portada) : ''}</span>${disco(d.vinilo, d.discogsId, d.portada)}</span>`;
-
-export function anillos(discos) {
-  const fuera = 198, dentro = 104;
-  const lista = discos.slice(0, 30);
-  const paso = Math.min(14, (fuera - dentro) / Math.max(lista.length, 1));
-  let s = `<circle cx="200" cy="200" r="${fuera}" fill="#0f0f10" stroke="#3a3a3e"/>`;
-  for (let r = dentro + 3; r < fuera; r += 4) s += `<circle cx="200" cy="200" r="${r}" fill="none" stroke="#242427"/>`;
-  lista.forEach((d, i) => {
-    const r = fuera - 3 - paso * (i + 0.5);
-    const cs = d.vinilo.colores.map(hex);
-    const largo = 2 * Math.PI * r;
-    cs.forEach((c, k) => {
-      const tono = c === COLORES.Negro ? '#2b2b30' : c;
-      s += `<circle cx="200" cy="200" r="${r.toFixed(1)}" fill="none" stroke="${tono}" stroke-width="${(paso - 1.6).toFixed(1)}"${
-        cs.length > 1 ? ` stroke-dasharray="${(largo / cs.length).toFixed(1)} ${(largo * (1 - 1 / cs.length)).toFixed(1)}" transform="rotate(${(360 / cs.length) * k + i * 47} 200 200)"` : ''}/>`;
-    });
-  });
-  return `<svg viewBox="0 0 400 400" stroke-width="1">${s}</svg>`;
-}
+export const funda = (d, real) => `<span class="funda"><span class="cubierta">Sin foto${d.portada ? imagen(d.portada) : ''}</span>${disco(d, real)}</span>`;

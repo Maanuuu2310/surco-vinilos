@@ -24,43 +24,49 @@
   <header class="barra">
     <label class="buscador">
       <svg><use href="#i-lupa"/></svg>
-      <span class="oculto">Buscar en tu colección</span>
-      <input id="buscar" type="search" placeholder="Busca en tu colección" autocomplete="off" enterkeyhint="search">
+      <span class="oculto">Buscar en tu colección o en Discogs</span>
+      <input id="buscar" type="search" placeholder="Busca en tu colección o cualquier disco" autocomplete="off" enterkeyhint="search">
     </label>
-    <button class="redondo" id="abrir-ajustes" aria-label="Ajustes"><svg><use href="#i-ajustes"/></svg></button>
+    <label class="orden">
+      <svg><use href="#i-orden"/></svg><span class="oculto">Ordenar por</span>
+      <select id="orden">
+        <option value="alta">Nuevos</option>
+        <option value="precio">Valor</option>
+        <option value="artista">Artista</option>
+        <option value="titulo">Título</option>
+        <option value="anio">Año</option>
+      </select>
+      <svg class="flecha"><use href="#i-abajo"/></svg>
+    </label>
   </header>
 
-  <section class="portada" aria-label="Resumen de tu colección">
-    <div class="anillos" id="anillos" aria-hidden="true"></div>
-    <div class="galleta">
-      <h1 id="nombre-coleccion"></h1>
-      <p class="total" id="total"></p>
-      <p class="cuenta" id="cuenta"></p>
-    </div>
+  <section class="resumen" aria-label="Resumen de tu colección">
+    <h1>Mi colección: <em id="nombre-coleccion"></em></h1>
+    <p class="total" id="total"></p>
+    <p class="mono" id="aclaracion">Estimación, no una tasación</p>
+    <p class="cuenta" id="cuenta"></p>
+    <button class="pildora" id="rentabilidad" data-accion="rentabilidad">Sigue tu rentabilidad <span aria-hidden="true">›</span></button>
   </section>
-  <p class="aclaracion" id="aclaracion"></p>
 
   <div class="aviso" id="aviso-ejemplos" hidden>
     <p>Estos vinilos son de ejemplo.</p>
     <button class="enlace" id="quitar-ejemplos">Quitarlos</button>
   </div>
 
+  <button class="hojear" id="hojear" data-accion="hojear"></button>
+
   <div class="controles" id="controles">
-    <div class="fichas" id="fichas" role="group" aria-label="Filtrar por tipo de vinilo"></div>
-    <label class="orden">
-      <svg><use href="#i-orden"/></svg><span class="oculto">Ordenar por</span>
-      <select id="orden">
-        <option value="alta">Recientes</option>
-        <option value="precio">Valor</option>
-        <option value="artista">Artista</option>
-        <option value="titulo">Título</option>
-        <option value="anio">Año</option>
-      </select>
-    </label>
+    <div class="fichas">
+      <button id="f-color" data-accion="soloColor"><i class="punto"></i>De color <small id="n-color"></small></button>
+      <button id="f-filtros" data-accion="filtros"><svg><use href="#i-filtros"/></svg>Filtros <small id="n-filtros"></small><svg class="flecha"><use href="#i-abajo"/></svg></button>
+      <button id="f-elegir" data-accion="seleccionar" aria-pressed="false"><svg><use href="#i-hecho"/></svg><span>Seleccionar</span></button>
+    </div>
+    <div class="caja" id="caja"></div>
   </div>
 
   <ul class="lista" id="lista"></ul>
   <div class="vacio" id="vacio" hidden></div>
+  <button class="boton suave ancho" id="en-discogs" data-accion="enDiscogs" hidden></button>
 </main>
 
 <main id="escanear" class="vista" hidden>
@@ -95,10 +101,12 @@
   </section>
 </main>
 
-<nav class="pestanas" aria-label="Principal">
+<nav class="pestanas" id="pestanas" aria-label="Principal">
   <button data-vista="coleccion" aria-current="page"><svg><use href="#i-coleccion"/></svg>Colección</button>
-  <button data-vista="escanear"><svg><use href="#i-escaner"/></svg>Escanear</button>
+  <button data-vista="escanear" class="camara" aria-label="Escanear un vinilo"><svg><use href="#i-camara"/></svg></button>
+  <button data-accion="ajustes"><svg><use href="#i-ajustes"/></svg>Ajustes</button>
 </nav>
+<div class="seleccion" id="seleccion" hidden><span id="n-elegidos" role="status"></span><button class="boton" data-accion="quitarElegidos" id="quitar-elegidos">Quitar</button></div>
 
 <dialog class="hoja" id="hoja"><div class="hoja-dentro" id="hoja-dentro" tabindex="-1" autofocus></div></dialog>
 <div class="toast" id="toast" role="status" hidden><span></span><button></button></div>
@@ -109,7 +117,12 @@
     <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
     <symbol id="i-orden" viewBox="0 0 24 24"><path d="M8 5v14m0 0-3.5-3.5M8 19l3.5-3.5M16 19V5m0 0-3.5 3.5M16 5l3.5 3.5"/></symbol>
     <symbol id="i-coleccion" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4v16M16 4.5l4 15"/></symbol>
-    <symbol id="i-escaner" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7"/></symbol>
+    <symbol id="i-abajo" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-atras" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="i-sigue" viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></symbol>
+    <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="m4 20 1-4.500L16.500 4a2 2 0 0 1 3 3L8 18.500zM14.500 6l3 3"/></symbol>
+    <symbol id="i-filtros" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5M15 4v4M9 10v4M13 16v4"/></symbol>
+    <symbol id="i-hecho" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.500 2.500 4.700-5"/></symbol>
     <symbol id="i-linterna" viewBox="0 0 24 24"><path d="M7 3h10v4l-2.5 3.5V20a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-9.500L7 7zM7 7h10M12 13v2"/></symbol>
     <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.300"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
