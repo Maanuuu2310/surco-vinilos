@@ -12,6 +12,11 @@ async function pedir(ruta, parametros, clave) {
   try {
     r = await fetch(url, { headers: { Authorization: `Discogs token=${clave}` } });
   } catch {
+    // Con una clave no válida, Discogs responde sin permiso CORS y el navegador lo muestra como fallo de red.
+    // Si sin clave sí contesta, hay conexión y lo que rechaza es la consulta.
+    if (await fetch(API + '/').then(() => true, () => false)) {
+      throw new ErrorDiscogs('clave', 'Discogs ha rechazado la consulta. Lo más probable es que la clave esté mal copiada: vuelve a pegarla en Ajustes. Si acabas de hacer muchas búsquedas seguidas, espera un minuto.');
+    }
     throw new ErrorDiscogs('red', 'No hay conexión con Discogs. Revisa tu internet y vuelve a intentarlo.');
   }
   if (r.status === 401 || r.status === 403) throw new ErrorDiscogs('clave', 'Discogs no acepta tu clave. Vuelve a copiarla en Ajustes.');
