@@ -1,6 +1,6 @@
 import * as D from './discogs.js';
 import { esc, funda, fondoDisco, imagen, recorte } from './disco.js';
-import { buscarEtiqueta } from './etiqueta.js';
+import { buscarEtiqueta, etiquetaDeDiscogs } from './etiqueta.js';
 import * as E from './escaner.js';
 
 const $ = (id) => document.getElementById(id);
@@ -237,21 +237,27 @@ function notaEtiqueta(d) {
 // Al abrir una ficha pone al día el precio (si tiene más de 12 horas) y busca la etiqueta si aún no se ha buscado.
 async function completar(d, nueva) {
   if (d.ejemplo || buscando.has(d)) return notaEtiqueta(d);
-  const buscaEtiqueta = d.etiqueta === undefined;
+  // Los guardados antes de poder leer las fotos de Discogs (sin la marca «busca») se vuelven a buscar una vez.
+  const mejorable = () => d.busca !== 2 && (!d.etiqueta || d.etiqueta.otra);
+  const buscaEtiqueta = mejorable();
   if (buscaEtiqueta) { buscando.add(d); notaEtiqueta(d); } else notaEtiqueta(d);
   const guardado = () => estado.discos.includes(d);
-  if (!nueva && estado.clave && (!d.fotos || Date.now() - (d.visto || 0) > 432e5)) {
+  const alDia = async () => {
+    if (nueva || !estado.clave || (d.fotos && Date.now() - (d.visto || 0) <= 432e5)) return;
     try {
       const f = await D.leerFicha(d.discogsId, estado.clave);
       ponerPrecio(d, f);
       if (guardado()) { guardar(); pintar(); }
       if (enPantalla(d)) $('bloque-valor').innerHTML = bloqueValor(d);
     } catch { /* se queda el último precio conocido */ }
-  }
+  };
+  const precio = alDia();
   if (!buscaEtiqueta) return;
   try {
+    if (!d.fotos) await precio;
     const e = await buscarEtiqueta(d);
-    if (d.etiqueta === undefined) d.etiqueta = e;
+    // Mientras tanto puede haberse elegido una a mano.
+    if (mejorable()) { d.etiqueta = e || d.etiqueta || null; if (d.fotos) d.busca = 2; }
     if (guardado()) guardar();
     if (e && enPantalla(d)) $('escena').innerHTML = funda(d, true);
   } catch {
@@ -317,7 +323,7 @@ function ajustarEtiqueta(url) {
       ultimo = ev; limitar(); dibujar();
     };
     caja.onpointerup = caja.onpointercancel = () => { ultimo = null; };
-    $('guardar-etiqueta').onclick = () => { d.etiqueta = e; guardar(); verFicha(d); };
+    $('guardar-etiqueta').onclick = () => { d.etiqueta = e; d.busca = 2; guardar(); verFicha(d); };
   };
   img.src = url;
 }
@@ -359,20 +365,30 @@ async function buscar(promesa, que) {
   try {
     const r = await promesa();
     if (n !== pedido) return;
-    resultados = r;
+    resultados = r; preparadas.clear();
     if (!r.length) abrir(cabecera('No lo encuentro') + `<p class="nota">Discogs no tiene ningún vinilo con «${esc(que)}». Prueba a buscarlo por artista y título.</p><div class="acciones"><button class="boton ancho" data-accion="escribir">Escribir el nombre</button></div>`);
     else if (r.length === 1) elegir(r[0].discogsId);
-    else verResultados();
+    else { verResultados(); r.slice(0, 4).forEach((x) => preparar(x.discogsId)); }
   } catch (e) { if (n === pedido) fallo(e); }
 }
 function verResultados() {
   abrir(cabecera('¿Cuál es el tuyo?') + `<p class="nota">Hay ${resultados.length} ediciones. Fíjate en el color del disco, el país y el año.</p><ul class="lista">${resultados.map((d) => `<li><button class="fila" data-resultado="${Number(d.discogsId)}">${funda(d)}
     <span class="datos"><strong>${esc(d.titulo)}</strong><em>${esc(d.artista)}</em>${d.vinilo.seguro ? lineaColor(d) : '<span class="color">Color sin indicar</span>'}<em>${esc([d.anio, d.pais, d.catno].filter(Boolean).join(', '))}</em>${estado.discos.some((x) => x.discogsId === d.discogsId) ? '<span class="color tengo">Ya lo tienes</span>' : ''}</span></button></li>`).join('')}</ul>`);
 }
+// Lee la ficha y busca su etiqueta por adelantado, para que al tocar una edición ya esté lista.
+const preparadas = new Map();
+function preparar(id) {
+  if (!preparadas.has(id)) {
+    const p = D.leerFicha(id, estado.clave).then((f) => { etiquetaDeDiscogs(f); return f; });
+    preparadas.set(id, p);
+    p.catch(() => preparadas.delete(id));
+  }
+  return preparadas.get(id);
+}
 async function elegir(id) {
   const n = abrir(cabecera('Abriendo la ficha…'));
   try {
-    const ficha = await D.leerFicha(id, estado.clave);
+    const ficha = structuredClone(await preparar(id));
     if (n !== pedido) return;
     ficha.portada ||= resultados.find((r) => r.discogsId === id)?.portada || '';
     verFicha(ficha, true);
@@ -447,7 +463,7 @@ function verAjustes() {
     <button class="boton suave" data-accion="precios">Actualizar precios</button><p class="mensaje" id="msg-precios" role="status"></p></section>
   <section class="ajuste"><h3>Copia de seguridad</h3><p class="nota">Tu colección vive solo en este aparato. Guarda una copia de vez en cuando. La clave de Discogs no se incluye.</p>
     <button class="boton suave" data-accion="exportar">Guardar copia</button> <label class="boton suave">Recuperar copia<input type="file" id="importar" accept="application/json,.json" class="oculto"></label><p class="mensaje" id="msg-copia" role="status"></p></section>
-  <p class="nota">Datos ofrecidos por <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>. Esta aplicación usa la API de Discogs, pero no está afiliada, patrocinada ni respaldada por Discogs. Las fotos de las etiquetas salen de Discogs, <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a> y Cover Art Archive.</p>`);
+  <p class="nota">Datos ofrecidos por <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>. Esta aplicación usa la API de Discogs, pero no está afiliada, patrocinada ni respaldada por Discogs. Para reconocer la etiqueta, las fotos de Discogs pasan por el servicio images.weserv.nl. Otras salen de <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a> y Cover Art Archive.</p>`);
 }
 const decir = (id, texto, tipo = '') => { const m = $(id); if (m) { m.textContent = texto; m.className = `mensaje ${tipo}`; } };
 
@@ -519,8 +535,8 @@ const ACCIONES = {
   quitarElegidos: () => quitar(estado.discos.filter((d) => eligiendo.has(d.id))),
   enDiscogs: () => porTexto($('buscar').value.trim()),
   girar: () => $('escena').classList.toggle('quieto'),
-  sinEtiqueta: () => { abierta.etiqueta = null; guardar(); verFicha(abierta); },
-  otraVez: () => { delete abierta.etiqueta; guardar(); verFicha(abierta); },
+  sinEtiqueta: () => { abierta.etiqueta = null; abierta.busca = 2; guardar(); verFicha(abierta); },
+  otraVez: () => { delete abierta.etiqueta; delete abierta.busca; guardar(); verFicha(abierta); },
 };
 function guardarPagado() {
   const t = $('pagado').value.trim().replace(/[€\s]/g, ''), n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);

@@ -38,11 +38,9 @@ export function variantesCodigo(codigo) {
 }
 
 export async function buscarPorCodigo(codigo, clave) {
-  for (const barcode of variantesCodigo(codigo)) {
-    const { results = [] } = await pedir('/database/search', { ...soloVinilo, barcode }, clave);
-    if (results.length) return results.map(resumirResultado);
-  }
-  return [];
+  const listas = await Promise.all(variantesCodigo(codigo).map((barcode) => pedir('/database/search', { ...soloVinilo, barcode }, clave)));
+  const porId = new Map(listas.flatMap((l) => l.results || []).map((r) => [r.id, r]));
+  return [...porId.values()].map(resumirResultado);
 }
 
 export async function buscarPorTexto(texto, clave) {

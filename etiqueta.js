@@ -1,5 +1,6 @@
 // Busca la foto real de la etiqueta (la «galleta») de cada vinilo y calcula dónde está dentro de la foto.
-// MusicBrainz enlaza con las fichas de Discogs y Cover Art Archive señala qué fotos son del disco.
+// Primero mira las fotos de la propia ficha de Discogs. Si ninguna sirve, MusicBrainz enlaza con las fichas
+// de Discogs y Cover Art Archive señala qué fotos son del disco.
 const MB = 'https://musicbrainz.org/ws/2';
 
 /* ---------- Localizar los círculos ---------- */
@@ -52,12 +53,18 @@ export function circulos({ data, width: w, height: h }) {
 }
 
 /* ---------- Leer una foto ---------- */
-// Necesita que el servidor de la foto permita leerla. Si no lo permite, devuelve null.
+// i.discogs.com deja ver sus fotos pero no leer sus píxeles; images.weserv.nl entrega la misma foto, en pequeño, con permiso.
+const legible = (url) => (url.startsWith('https://i.discogs.com/') ? `https://images.weserv.nl/?w=300&url=${encodeURIComponent(url)}` : url);
+async function cargar(url, plazo) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer'; img.src = url;
+  await Promise.race([img.decode(), new Promise((_, no) => setTimeout(() => no(new Error('tarda demasiado')), plazo))]);
+  return img;
+}
+// Devuelve null si la foto no se ha podido leer.
 async function analizar(url) {
   try {
-    const img = new Image();
-    img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer'; img.src = url;
-    await Promise.race([img.decode(), new Promise((_, no) => setTimeout(() => no(new Error('tarda demasiado')), 20000))]);
+    const img = await cargar(legible(url), 8000).catch(() => cargar(legible(url), 12000));
     const k = 200 / Math.max(img.naturalWidth, img.naturalHeight);
     const lienzo = document.createElement('canvas');
     lienzo.width = Math.round(img.naturalWidth * k); lienzo.height = Math.round(img.naturalHeight * k);
@@ -79,6 +86,30 @@ async function primera(fotos, conImagen, extra) {
     if (!conImagen) return recorte(m.disco || m.etiqueta.r < m.w * 0.3 ? f.grande : f.ver, m.etiqueta, m.w, m.h, extra);
   }
   return null;
+}
+
+/* ---------- Fotos de Discogs ---------- */
+const vistas = new Map(); // para no analizar dos veces la misma ficha
+export function etiquetaDeDiscogs(d) {
+  const conImagen = d.vinilo.patron === 'foto', id = `${d.discogsId}|${conImagen}`;
+  if (!vistas.has(id)) {
+    const p = elegirFoto(d.fotos || [], conImagen);
+    vistas.set(id, p);
+    p.then((r) => { if (!r.etiqueta && r.fallos) vistas.delete(id); });
+  }
+  return vistas.get(id);
+}
+async function elegirFoto(fotos, conImagen) {
+  const leidas = await Promise.all(fotos.map(analizar));
+  let mejor = null;
+  leidas.forEach((m, i) => {
+    if (!m?.etiqueta || m.dudosa || (conImagen && m.disco)) return;
+    // Mejor un primer plano de la etiqueta que el disco entero; la foto principal suele ser la portada, así que va la última.
+    const puesto = (i ? 0 : 2) + (m.disco || m.etiqueta.r < m.w * 0.3 ? 1 : 0);
+    if (!mejor || puesto < mejor.puesto) mejor = { puesto, etiqueta: recorte(fotos[i], m.etiqueta, m.w, m.h, conImagen ? { entera: true } : {}) };
+  });
+  if (mejor) Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: mejor.etiqueta.url }); // la deja descargada
+  return { etiqueta: mejor?.etiqueta || null, fallos: leidas.filter((m) => !m).length };
 }
 
 /* ---------- MusicBrainz ---------- */
@@ -115,14 +146,19 @@ async function fotosDeDisco(id) {
 // Devuelve el recorte de la etiqueta, null si no hay ninguna, o lanza un error si no se ha podido consultar.
 export async function buscarEtiqueta(d) {
   const conImagen = d.vinilo.patron === 'foto';
+  const propia = await etiquetaDeDiscogs(d);
+  if (propia.etiqueta) return propia.etiqueta;
+  const otra = await buscarEnMusicBrainz(d, conImagen);
+  if (!otra && propia.fallos) throw new Error('Faltan fotos de Discogs por leer');
+  return otra;
+}
+async function buscarEnMusicBrainz(d, conImagen) {
   const enlace = await mb('/url', { resource: `https://www.discogs.com/release/${d.discogsId}`, inc: 'release-rels' });
   const exactas = (enlace.relations || []).map((r) => r.release?.id).filter(Boolean).slice(0, 3);
   for (const id of exactas) {
     const e = await primera(await fotosDeDisco(id), conImagen, {});
     if (e) return e;
   }
-  const propias = await primera((d.fotos || []).slice(1, 9).map((u) => ({ ver: u, grande: u })), conImagen, {});
-  if (propias) return propias;
   // Con imagen impresa, la de otra edición no vale.
   if (conImagen) return null;
   const varios = /^(various|varios)/i.test(d.artista);

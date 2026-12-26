@@ -1,5 +1,5 @@
 // Permite abrir la colección sin internet. Primero la red; si falla, lo guardado.
-const CACHE = 'surco-2', FOTOS = 'surco-fotos';
+const CACHE = 'surco-3', FOTOS = 'surco-fotos';
 const BASE = ['./', 'index.html', 'styles.css', 'app.js', 'discogs.js', 'disco.js', 'etiqueta.js', 'escaner.js', 'lib/zxing-reader.js', 'lib/zxing_reader.wasm', 'manifest.webmanifest', 'iconos/180.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting())));
