@@ -79,6 +79,7 @@ export async function leerFicha(id, clave) {
     .join('');
   return {
     discogsId: f.id,
+    master: f.master_id || 0,
     titulo: f.title,
     artista,
     anio: f.year || '',
@@ -95,6 +96,22 @@ export async function leerFicha(id, clave) {
     pistas: (f.tracklist || []).filter((p) => p.type_ === 'track').map((p) => ({ n: p.position, t: p.title, d: p.duration })),
     vinilo: leerVinilo(f.formats || []),
   };
+}
+
+// Las demás ediciones en vinilo del mismo disco, de la más parecida a la menos.
+export async function otrasVersiones(d, clave) {
+  let lista;
+  if (d.master) {
+    const { versions = [] } = await pedir(`/masters/${d.master}/versions`, { format: 'Vinyl', per_page: 100 }, clave);
+    lista = versions.map((v) => ({ id: v.id, sello: v.label, anio: String(v.released || '').slice(0, 4) }));
+  } else {
+    // Discogs no ha agrupado este disco con sus versiones: se buscan por artista y título.
+    const igual = (t) => String(t).normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+    const { results = [] } = await pedir('/database/search', { ...soloVinilo, artist: d.artista, release_title: d.titulo }, clave);
+    lista = results.map(resumirResultado).filter((r) => igual(r.titulo) === igual(d.titulo)).map((r) => ({ id: r.discogsId, sello: r.sello, anio: r.anio }));
+  }
+  const puntos = (v) => (d.sello && String(v.sello || '').toLowerCase().includes(d.sello.toLowerCase()) ? 2 : 0) + (v.anio && String(v.anio) === String(d.anio) ? 1 : 0);
+  return lista.filter((v) => v.id && v.id !== d.discogsId).sort((a, b) => puntos(b) - puntos(a)).map((v) => v.id);
 }
 
 /* ---------- Color del vinilo ---------- */

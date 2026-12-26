@@ -230,20 +230,20 @@ const enPantalla = (d) => hoja.open && abierta === d && $('escena');
 const buscando = new Set();
 function notaEtiqueta(d) {
   if (!enPantalla(d)) return;
-  $('nota-etiqueta').textContent = d.ejemplo ? '' : buscando.has(d) ? 'Buscando la foto de la etiqueta…'
-    : d.etiqueta?.otra ? 'La etiqueta es de otra edición de este disco. Puedes cambiarla en Editar.'
+  $('nota-etiqueta').textContent = d.ejemplo ? '' : buscando.has(d) && !d.etiqueta ? 'Buscando la foto de la etiqueta…'
+    : d.etiqueta?.otra ? `La etiqueta es de otra versión de este disco${d.etiqueta.de ? ` (${d.etiqueta.de})` : ''}. Puedes cambiarla en Editar.`
     : d.etiqueta === null ? 'No he encontrado foto de la etiqueta, así que uso la portada. Puedes elegir una en Editar.' : '';
 }
 // Al abrir una ficha pone al día el precio (si tiene más de 12 horas) y busca la etiqueta si aún no se ha buscado.
 async function completar(d, nueva) {
   if (d.ejemplo || buscando.has(d)) return notaEtiqueta(d);
-  // Los guardados antes de poder leer las fotos de Discogs (sin la marca «busca») se vuelven a buscar una vez.
-  const mejorable = () => d.busca !== 2 && (!d.etiqueta || d.etiqueta.otra);
+  // Los guardados antes de buscar en todas las versiones (sin la marca «busca: 3») se vuelven a buscar una vez.
+  const mejorable = () => d.busca !== 3 && (!d.etiqueta || d.etiqueta.otra);
   const buscaEtiqueta = mejorable();
   if (buscaEtiqueta) { buscando.add(d); notaEtiqueta(d); } else notaEtiqueta(d);
   const guardado = () => estado.discos.includes(d);
   const alDia = async () => {
-    if (nueva || !estado.clave || (d.fotos && Date.now() - (d.visto || 0) <= 432e5)) return;
+    if (nueva || !estado.clave || (d.fotos && d.master !== undefined && Date.now() - (d.visto || 0) <= 432e5)) return;
     try {
       const f = await D.leerFicha(d.discogsId, estado.clave);
       ponerPrecio(d, f);
@@ -254,12 +254,18 @@ async function completar(d, nueva) {
   const precio = alDia();
   if (!buscaEtiqueta) return;
   try {
-    if (!d.fotos) await precio;
-    const e = await buscarEtiqueta(d);
+    if (!d.fotos || d.master === undefined) await precio;
+    const e = await buscarEtiqueta(d, estado.clave, (v) => {
+      if (!mejorable()) return;
+      d.etiqueta = v;
+      if (guardado()) guardar();
+      if (enPantalla(d)) { $('escena').innerHTML = funda(d, true); notaEtiqueta(d); }
+    });
+    const antes = d.etiqueta?.url;
     // Mientras tanto puede haberse elegido una a mano.
-    if (mejorable()) { d.etiqueta = e || d.etiqueta || null; if (d.fotos) d.busca = 2; }
+    if (mejorable()) { d.etiqueta = e || d.etiqueta || null; if (d.fotos) d.busca = 3; }
     if (guardado()) guardar();
-    if (e && enPantalla(d)) $('escena').innerHTML = funda(d, true);
+    if (d.etiqueta && d.etiqueta.url !== antes && enPantalla(d)) $('escena').innerHTML = funda(d, true);
   } catch {
     buscando.delete(d);
     if (enPantalla(d)) $('nota-etiqueta').textContent = 'No he podido buscar la foto de la etiqueta. Lo intentaré la próxima vez que abras este disco.';
@@ -267,10 +273,10 @@ async function completar(d, nueva) {
   }
   buscando.delete(d); notaEtiqueta(d);
 }
-function ponerPrecio(d, { precio, copias, visto, codigo, fotos }) {
+function ponerPrecio(d, { precio, copias, visto, codigo, fotos, master }) {
   if (precio != null && d.precio != null && precio !== d.precio) d.precioAntes = d.precio;
   if (precio != null) d.precio = precio;
-  Object.assign(d, { copias, visto, codigo, fotos });
+  Object.assign(d, { copias, visto, codigo, fotos, master });
 }
 
 /* ---------- Editar ---------- */
@@ -323,7 +329,7 @@ function ajustarEtiqueta(url) {
       ultimo = ev; limitar(); dibujar();
     };
     caja.onpointerup = caja.onpointercancel = () => { ultimo = null; };
-    $('guardar-etiqueta').onclick = () => { d.etiqueta = e; d.busca = 2; guardar(); verFicha(d); };
+    $('guardar-etiqueta').onclick = () => { d.etiqueta = e; d.busca = 3; guardar(); verFicha(d); };
   };
   img.src = url;
 }
@@ -506,7 +512,7 @@ function sanear(d) {
   return {
     id: String(d.id), discogsId: Number(d.discogsId) || 0, titulo: String(d.titulo), artista: String(txt(d.artista)), anio: txt(d.anio), pais: txt(d.pais), sello: txt(d.sello), catno: txt(d.catno),
     generos: textos(d.generos), portada: String(d.portada || '').startsWith('https://') ? d.portada : '', precio: num(d.precio), precioAntes: num(d.precioAntes), pagado: num(d.pagado), visto: num(d.visto), copias: num(d.copias), codigo: String(txt(d.codigo)),
-    ...(vale ? { etiqueta: { url: e.url, x: e.x, y: e.y, r: e.r, a: e.a, ...(e.entera && { entera: true }), ...(e.otra && { otra: true }) } } : {}), alta: num(d.alta) || Date.now(),
+    ...(vale ? { etiqueta: { url: e.url, x: e.x, y: e.y, r: e.r, a: e.a, ...(e.entera && { entera: true }), ...(e.otra && { otra: true, de: String(txt(e.de)) }) } } : {}), alta: num(d.alta) || Date.now(),
     pistas: (Array.isArray(d.pistas) ? d.pistas : []).map((p) => ({ n: txt(p?.n), t: txt(p?.t), d: txt(p?.d) })),
     vinilo: { colores, patron, seguro: !!v.seguro, ediciones: textos(v.ediciones), nombre: D.nombreVinilo(colores, patron) },
   };
@@ -535,7 +541,7 @@ const ACCIONES = {
   quitarElegidos: () => quitar(estado.discos.filter((d) => eligiendo.has(d.id))),
   enDiscogs: () => porTexto($('buscar').value.trim()),
   girar: () => $('escena').classList.toggle('quieto'),
-  sinEtiqueta: () => { abierta.etiqueta = null; abierta.busca = 2; guardar(); verFicha(abierta); },
+  sinEtiqueta: () => { abierta.etiqueta = null; abierta.busca = 3; guardar(); verFicha(abierta); },
   otraVez: () => { delete abierta.etiqueta; delete abierta.busca; guardar(); verFicha(abierta); },
 };
 function guardarPagado() {

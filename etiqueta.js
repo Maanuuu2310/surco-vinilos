@@ -1,6 +1,9 @@
 // Busca la foto real de la etiqueta (la «galleta») de cada vinilo y calcula dónde está dentro de la foto.
-// Primero mira las fotos de la propia ficha de Discogs. Si ninguna sirve, MusicBrainz enlaza con las fichas
+// Primero mira las fotos de la propia ficha de Discogs. Si ninguna sirve, las de las demás
+// versiones del mismo disco. Y si tampoco, MusicBrainz enlaza con las fichas
 // de Discogs y Cover Art Archive señala qué fotos son del disco.
+import { leerFicha, otrasVersiones } from './discogs.js';
+
 const MB = 'https://musicbrainz.org/ws/2';
 
 /* ---------- Localizar los círculos ---------- */
@@ -90,8 +93,8 @@ async function primera(fotos, conImagen, extra) {
 
 /* ---------- Fotos de Discogs ---------- */
 const vistas = new Map(); // para no analizar dos veces la misma ficha
-export function etiquetaDeDiscogs(d) {
-  const conImagen = d.vinilo.patron === 'foto', id = `${d.discogsId}|${conImagen}`;
+export function etiquetaDeDiscogs(d, uso = '') {
+  const conImagen = d.vinilo.patron === 'foto', id = `${d.discogsId}|${conImagen}|${uso}`;
   if (!vistas.has(id)) {
     const p = elegirFoto(d.fotos || [], conImagen);
     vistas.set(id, p);
@@ -144,23 +147,54 @@ async function fotosDeDisco(id) {
 }
 
 // Devuelve el recorte de la etiqueta, null si no hay ninguna, o lanza un error si no se ha podido consultar.
-export async function buscarEtiqueta(d) {
+// alProvisional recibe la de otra versión mientras se comprueba si existe la de la edición exacta.
+export async function buscarEtiqueta(d, clave, alProvisional) {
   const conImagen = d.vinilo.patron === 'foto';
   const propia = await etiquetaDeDiscogs(d);
   if (propia.etiqueta) return propia.etiqueta;
-  const otra = await buscarEnMusicBrainz(d, conImagen);
-  if (!otra && propia.fallos) throw new Error('Faltan fotos de Discogs por leer');
+  let fallo = propia.fallos ? new Error('Faltan fotos de Discogs por leer') : null;
+  const anotar = (e) => { fallo = e; return null; };
+  const exacta = edicionExacta(d, conImagen).catch(anotar);
+  // Con imagen impresa, la de otra edición no vale.
+  const version = conImagen || !clave ? null : await enOtrasVersiones(d, clave, anotar).catch(anotar);
+  if (version) alProvisional?.(version);
+  const { etiqueta, exactas = [] } = (await exacta) || {};
+  if (etiqueta || version) return etiqueta || version;
+  const otra = conImagen ? null : await enOtrasDeMusicBrainz(d, exactas).catch(anotar);
+  if (!otra && fallo) throw fallo;
   return otra;
 }
-async function buscarEnMusicBrainz(d, conImagen) {
+
+const MAX_VERSIONES = 12, A_LA_VEZ = 4; // Discogs admite unas 60 consultas por minuto
+async function enOtrasVersiones(d, clave, anotar) {
+  const ids = (await otrasVersiones(d, clave)).slice(0, MAX_VERSIONES);
+  for (let i = 0; i < ids.length; i += A_LA_VEZ) {
+    const grupo = await Promise.all(ids.slice(i, i + A_LA_VEZ).map(async (id) => {
+      try {
+        const f = await leerFicha(id, clave);
+        if (f.vinilo.patron === 'foto') return null;
+        // Sin la foto principal: suele ser la portada, y entre tantas alguna podría confundirse con una etiqueta.
+        const { etiqueta, fallos } = await etiquetaDeDiscogs({ ...f, fotos: f.fotos.slice(1) }, 'otra');
+        if (!etiqueta && fallos) anotar(new Error('Faltan fotos de otra versión por leer'));
+        return etiqueta && { ...etiqueta, otra: true, de: [f.pais, f.anio].filter(Boolean).join(', ') };
+      } catch (e) { return e.tipo === 'otro' ? null : anotar(e); } // «otro»: esa versión ya no existe
+    }));
+    const e = grupo.find(Boolean);
+    if (e) return e;
+  }
+  return null;
+}
+
+async function edicionExacta(d, conImagen) {
   const enlace = await mb('/url', { resource: `https://www.discogs.com/release/${d.discogsId}`, inc: 'release-rels' });
   const exactas = (enlace.relations || []).map((r) => r.release?.id).filter(Boolean).slice(0, 3);
   for (const id of exactas) {
     const e = await primera(await fotosDeDisco(id), conImagen, {});
-    if (e) return e;
+    if (e) return { etiqueta: e, exactas };
   }
-  // Con imagen impresa, la de otra edición no vale.
-  if (conImagen) return null;
+  return { exactas };
+}
+async function enOtrasDeMusicBrainz(d, exactas) {
   const varios = /^(various|varios)/i.test(d.artista);
   const { releases = [] } = await mb('/release', { limit: 60, query: `release:${frase(d.titulo)}${varios ? '' : ` AND artist:${frase(d.artista)}`}` });
   const otras = releases.filter((r) => !exactas.includes(r.id) && llano(r.title) === llano(d.titulo) && r.media?.some((m) => /vinyl/i.test(m.format || '')))

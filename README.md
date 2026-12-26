@@ -15,7 +15,7 @@ La clave se queda en tu aparato. No la escribas en ningún archivo ni la subas a
 - **Color:** sale de Discogs. Si no lo indica, el vinilo aparece como negro. Se cambia en su ficha.
 - **Precio:** es el más bajo en venta en Discogs, no una tasación. Al abrir un disco se actualiza si tiene más de 12 horas.
 - **Rentabilidad:** en la ficha, toca Editar y escribe lo que pagaste.
-- **Etiqueta del disco:** la app la busca sola entre las fotos de Discogs (las lee a través de images.weserv.nl, porque Discogs no permite hacerlo directamente) y, si no hay ninguna, en MusicBrainz y Cover Art Archive. Si no la encuentra usa la portada, y en Editar puedes elegir una foto de Discogs y encajarla.
+- **Etiqueta del disco:** la app la busca sola entre las fotos de Discogs (las lee a través de images.weserv.nl, porque Discogs no permite hacerlo directamente), después entre las de otras versiones del mismo disco (hasta 12, primero las del mismo sello y año) y, si no hay ninguna, en MusicBrainz y Cover Art Archive. Si no la encuentra usa la portada, y en Editar puedes elegir una foto de Discogs y encajarla.
 - **Quitar varios:** toca Seleccionar en la colección.
 - **Copia de seguridad:** la colección vive solo en el aparato donde la creas. Guarda copias desde Ajustes.
 
