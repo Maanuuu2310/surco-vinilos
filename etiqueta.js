@@ -7,8 +7,10 @@ import { leerFicha, otrasVersiones } from './discogs.js';
 const MB = 'https://musicbrainz.org/ws/2';
 
 /* ---------- Localizar los círculos ---------- */
-// px: { data (RGBA), width, height }. Devuelve { disco, etiqueta }, cada uno { x, y, r } en píxeles o null.
-export function circulos({ data, width: w, height: h }) {
+// px: { data (RGBA), width, height }; tamano: pulgadas del vinilo. Devuelve { disco, etiqueta }, cada uno { x, y, r } en píxeles o null.
+export function circulos({ data, width: w, height: h }, tamano = 12) {
+  // Radio de la etiqueta respecto al del disco: un tercio en un LP, la mitad en un single.
+  const [rMin, rMinFuera, rMax, hasta] = tamano <= 8 ? [0.44, 0.44, 0.57, 1.6] : tamano < 12 ? [0.34, 0.36, 0.45, 1.8] : [0.26, 0.31, 0.37, 1.8];
   const lado = Math.min(w, h), N = 72;
   const seno = Array.from({ length: N }, (_, i) => Math.sin((i * 2 * Math.PI) / N));
   const coseno = Array.from({ length: N }, (_, i) => Math.cos((i * 2 * Math.PI) / N));
@@ -45,10 +47,10 @@ export function circulos({ data, width: w, height: h }) {
   const c = { x: w / 2, y: h / 2 };
   const fuera = afinar(mejor(c.x, c.y, lado * 0.1, 3, lado * 0.36, lado * 0.5, 1.5));
   const hayFuera = fuera.p >= 140;
-  // Foto del disco entero: la etiqueta mide un tercio del diámetro y a su alrededor el color es uniforme.
+  // Foto del disco entero: la etiqueta va en el centro y a su alrededor el color es uniforme.
   const base = hayFuera ? fuera : { ...c, r: lado * 0.5 };
-  const dentro = afinar(mejor(base.x, base.y, lado * (hayFuera ? 0.03 : 0.08), 2, base.r * (hayFuera ? 0.31 : 0.26), base.r * 0.37, 1));
-  if (dentro.p >= 80 && corona(dentro, dentro.r * 1.12, dentro.r * 1.8) < 70) return { disco: hayFuera ? fuera : null, etiqueta: dentro };
+  const dentro = afinar(mejor(base.x, base.y, lado * (hayFuera ? 0.03 : 0.08), 2, base.r * (hayFuera ? rMinFuera : rMin), base.r * rMax, 1));
+  if (dentro.p >= 80 && corona(dentro, dentro.r * 1.12, dentro.r * hasta) < 70) return { disco: hayFuera ? fuera : null, etiqueta: dentro };
   if (hayFuera) return { disco: null, etiqueta: fuera };
   // Etiqueta que casi llena la foto pero contrasta poco con el fondo.
   const suave = afinar(mejor(c.x, c.y, lado * 0.05, 2, lado * 0.44, lado * 0.49, 1));
@@ -65,7 +67,7 @@ async function cargar(url, plazo) {
   return img;
 }
 // Devuelve null si la foto no se ha podido leer.
-async function analizar(url) {
+async function analizar(url, tamano) {
   try {
     const img = await cargar(legible(url), 8000).catch(() => cargar(legible(url), 12000));
     const k = 200 / Math.max(img.naturalWidth, img.naturalHeight);
@@ -74,15 +76,16 @@ async function analizar(url) {
     const ctx = lienzo.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-    return { ...circulos(ctx.getImageData(0, 0, lienzo.width, lienzo.height)), w: lienzo.width, h: lienzo.height };
+    return { ...circulos(ctx.getImageData(0, 0, lienzo.width, lienzo.height), tamano), w: lienzo.width, h: lienzo.height };
   } catch { return null; }
 }
 // Se guarda en proporciones para poder recortar con cualquier tamaño: x, r sobre el ancho; y sobre el alto; a = ancho / alto.
 const recorte = (url, c, w, h, extra) => ({ url, x: c.x / w, y: c.y / h, r: (c.r * 0.985) / w, a: w / h, ...extra });
 
-async function primera(fotos, conImagen, extra) {
+async function primera(fotos, d, extra) {
+  const conImagen = d.vinilo.patron === 'foto';
   for (const f of fotos) {
-    const m = await analizar(f.ver);
+    const m = await analizar(f.ver, d.vinilo.tamano);
     if (!m?.etiqueta || (m.dudosa && !f.segura)) continue;
     // En un vinilo con imagen impresa interesa el disco entero; en los demás, solo la etiqueta.
     if (conImagen && !m.disco) return recorte(f.grande, m.etiqueta, m.w, m.h, { entera: true, ...extra });
@@ -94,16 +97,16 @@ async function primera(fotos, conImagen, extra) {
 /* ---------- Fotos de Discogs ---------- */
 const vistas = new Map(); // para no analizar dos veces la misma ficha
 export function etiquetaDeDiscogs(d, uso = '') {
-  const conImagen = d.vinilo.patron === 'foto', id = `${d.discogsId}|${conImagen}|${uso}`;
+  const conImagen = d.vinilo.patron === 'foto', id = `${d.discogsId}|${conImagen}|${d.vinilo.tamano}|${uso}`;
   if (!vistas.has(id)) {
-    const p = elegirFoto(d.fotos || [], conImagen);
+    const p = elegirFoto(d.fotos || [], conImagen, d.vinilo.tamano);
     vistas.set(id, p);
     p.then((r) => { if (!r.etiqueta && r.fallos) vistas.delete(id); });
   }
   return vistas.get(id);
 }
-async function elegirFoto(fotos, conImagen) {
-  const leidas = await Promise.all(fotos.map(analizar));
+async function elegirFoto(fotos, conImagen, tamano) {
+  const leidas = await Promise.all(fotos.map((u) => analizar(u, tamano)));
   let mejor = null;
   leidas.forEach((m, i) => {
     if (!m?.etiqueta || m.dudosa || (conImagen && m.disco)) return;
@@ -154,7 +157,7 @@ export async function buscarEtiqueta(d, clave, alProvisional) {
   if (propia.etiqueta) return propia.etiqueta;
   let fallo = propia.fallos ? new Error('Faltan fotos de Discogs por leer') : null;
   const anotar = (e) => { fallo = e; return null; };
-  const exacta = edicionExacta(d, conImagen).catch(anotar);
+  const exacta = edicionExacta(d).catch(anotar);
   // Con imagen impresa, la de otra edición no vale.
   const version = conImagen || !clave ? null : await enOtrasVersiones(d, clave, anotar).catch(anotar);
   if (version) alProvisional?.(version);
@@ -185,11 +188,11 @@ async function enOtrasVersiones(d, clave, anotar) {
   return null;
 }
 
-async function edicionExacta(d, conImagen) {
+async function edicionExacta(d) {
   const enlace = await mb('/url', { resource: `https://www.discogs.com/release/${d.discogsId}`, inc: 'release-rels' });
   const exactas = (enlace.relations || []).map((r) => r.release?.id).filter(Boolean).slice(0, 3);
   for (const id of exactas) {
-    const e = await primera(await fotosDeDisco(id), conImagen, {});
+    const e = await primera(await fotosDeDisco(id), d, {});
     if (e) return { etiqueta: e, exactas };
   }
   return { exactas };
@@ -201,7 +204,7 @@ async function enOtrasDeMusicBrainz(d, exactas) {
     .sort((a, b) => cerca(b, d) - cerca(a, d)).slice(0, 8);
   const listas = await Promise.all(otras.map((r) => fotosDeDisco(r.id).catch(() => [])));
   for (const [i, fotos] of listas.entries()) {
-    const e = await primera(fotos, false, cerca(otras[i], d) >= 4 ? {} : { otra: true });
+    const e = await primera(fotos, d, cerca(otras[i], d) >= 4 ? {} : { otra: true });
     if (e) return e;
   }
   return null;

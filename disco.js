@@ -1,4 +1,4 @@
-// Dibuja el vinilo con su color real usando solo degradados.
+// Dibuja un vinilo liso con su color real usando solo degradados. Los translúcidos dejan ver lo que hay detrás.
 import { COLORES } from './discogs.js';
 
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -9,12 +9,15 @@ function azar(semilla) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export function fondoDisco({ colores, patron }, semilla) {
-  const c = colores.map(hex);
+// Color con la transparencia que le toca: el vinilo transparente casi no tiñe.
+const velo = (nombre, claro) => hex(nombre) + (nombre === 'Transparente' ? '3d' : claro ? '80' : '');
+
+export function fondoDisco({ colores, patron, claro }, semilla) {
+  const c = colores.map(hex), v = colores.map((n) => velo(n, claro));
   const r = azar(semilla);
   const contraste = c[1] || (colores[0] === 'Blanco' || colores[0] === 'Crema' ? '#4a4a50' : '#f1eee6');
   if (patron === 'salpicado') {
-    const base = c[0];
+    const base = v[0];
     const gotas = Array.from({ length: 34 }, (_, i) => {
       const a = r() * 6.283, d = 20 + r() * 32, t = 1 + r() * 4;
       const tono = c.length > 2 && i % 2 ? c[2] : contraste;
@@ -25,13 +28,17 @@ export function fondoDisco({ colores, patron }, semilla) {
   if (patron === 'marmol') {
     const vetas = Array.from({ length: 9 }, (_, i) =>
       `radial-gradient(ellipse ${(12 + r() * 26).toFixed(0)}% ${(6 + r() * 14).toFixed(0)}% at ${(r() * 100).toFixed(0)}% ${(r() * 100).toFixed(0)}%,${(c.length > 2 && i % 2 ? c[2] : contraste)}b8,#0000)`);
-    return `${vetas.join(',')},${c[0]}`;
+    return `${vetas.join(',')},${v[0]}`;
   }
   if (patron === 'mitades' && c.length > 1) {
     const paso = 100 / c.length;
-    return `conic-gradient(from 200deg,${c.map((x, i) => `${x} ${i * paso}% ${(i + 1) * paso}%`).join(',')})`;
+    return `conic-gradient(from 200deg,${v.map((x, i) => `${x} ${i * paso}% ${(i + 1) * paso}%`).join(',')})`;
   }
-  if (patron === 'translucido') return `radial-gradient(circle,${c[0]}8c 34%,${c[0]}b3 70%,${c[0]}f2)`;
+  // El borde concentra más color, como en un disco de verdad a contraluz.
+  if (patron === 'translucido' || colores[0] === 'Transparente') {
+    const [centro, medio, borde] = colores[0] === 'Transparente' ? ['2e', '42', '8c'] : ['66', '80', 'd0'];
+    return `radial-gradient(circle closest-side,${c[0]}${centro} 36%,${c[0]}${medio} 88%,${c[0]}${borde})`;
+  }
   if (patron === 'brilla') return `radial-gradient(circle,#efffe9,${c[0]} 75%)`;
   return c[0];
 }
@@ -54,4 +61,6 @@ export function disco(d, real) {
 
 export const imagen = (url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 
-export const funda = (d, real) => `<span class="funda"><span class="cubierta">Sin foto${d.portada ? imagen(d.portada) : ''}</span>${disco(d, real)}</span>`;
+// Un single se distingue por su etiqueta, que ocupa la mitad del disco.
+const clase = (t) => (t <= 8 ? ' p7' : t < 12 ? ' p10' : '');
+export const funda = (d, real) => `<span class="funda${clase(d.vinilo.tamano)}"><span class="cubierta">Sin foto${d.portada ? imagen(d.portada) : ''}</span>${disco(d, real)}</span>`;

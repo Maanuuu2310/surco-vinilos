@@ -44,6 +44,7 @@ function cambio(d) {
   if (Math.abs(p) < 0.1) return '';
   return `<small class="${p > 0 ? 'sube' : 'baja'}">${p > 0 ? '▲' : '▼'} ${porcien(p)}</small>`;
 }
+const medida = (d) => (d.vinilo.tamano && d.vinilo.tamano !== 12 ? `${d.vinilo.tamano}"` : ''); // solo se avisa si no es un LP
 const lineaColor = (d) => `<span class="color"><i class="punto" style="background:${fondoDisco({ ...d.vinilo, patron: d.vinilo.colores.length > 1 ? 'mitades' : 'liso' }, 1)}"></i>${esc(d.vinilo.nombre)}</span>`;
 
 function visibles() {
@@ -80,7 +81,7 @@ function pintar() {
   $('caja').innerHTML = `<div class="huecos" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i < en ? ' class="lleno"' : ''}></i>`).join('')}</div><p>${caja > 1 ? `Caja ${caja} · ` : ''}${en} de 10 · ${en === 10 ? 'Caja llena' : 'Llena la caja'}</p>`;
 
   $('lista').innerHTML = lista.map((d) => `<li><button class="fila${d.id === recien ? ' nueva' : ''}" data-disco="${esc(d.id)}"${eligiendo ? ` aria-pressed="${eligiendo.has(d.id)}"` : ''}>${funda(d)}
-    <span class="datos"><strong>${esc(d.titulo)}</strong><em>${esc(d.artista)}</em><span class="mono">${esc([d.anio, d.generos[0]].filter(Boolean).join(' · '))}</span></span>
+    <span class="datos"><strong>${esc(d.titulo)}</strong><em>${esc(d.artista)}</em><span class="mono">${esc([medida(d), d.anio, d.generos[0]].filter(Boolean).join(' · '))}</span></span>
     <span class="valor">${d.precio == null ? '<span class="nada">Sin precio</span>' : euros(d.precio)}${cambio(d)}</span></button></li>`).join('');
   recien = null;
 
@@ -144,7 +145,7 @@ const EJEMPLOS = [
   ['Kilómetro Cero', 'Los Faros', 1978, '', [], 18, '#e0a13a', '#5a2014'],
   ['Azul Doméstico', 'Nora Vidal', 2023, 'Clear w/ Blue Splatter', ['Numbered'], 36.9, '#d8e6ee', '#1f56c4'],
   ['Verano en Marte', 'Cometa Ruiz', 2021, 'Orange & Yellow Split', ['Record Store Day'], 29.95, '#f4cf2e', '#cf4a1a'],
-  ['Hueso', 'Trío Salvia', 2019, 'Bone', [], 21.4, '#e8dabb', '#2f4a3c'],
+  ['Hueso', 'Trío Salvia', 2019, 'Bone', ['7"'], 21.4, '#e8dabb', '#2f4a3c'],
 ];
 function cargarEjemplos() {
   estado.discos = EJEMPLOS.map(([titulo, artista, anio, text, descriptions, precio, a, b], i) => ({
@@ -204,21 +205,23 @@ function bloqueValor(d, nueva) {
     ${d.visto ? `<p class="mono claro">Actualizado ${hace(d.visto)}</p>` : ''}${d.copias && d.precio != null ? `<p>${d.copias === 1 ? '1 copia' : `${d.copias} copias`} a la venta, desde ${euros(d.precio)}</p>` : ''}${pagado}`;
 }
 
+const datosFicha = (d) => [
+    ['Vinilo', d.vinilo.nombre + (d.vinilo.seguro ? '' : ' (Discogs no indica el color)')], ['Tamaño', d.vinilo.tamano ? `${String(d.vinilo.tamano).replace('.', ',')} pulgadas` : ''],
+    ['Edición', d.vinilo.ediciones.join(', ')], ['País', d.pais],
+    ['Catálogo', d.catno], ['Género', d.generos.join(', ')],
+  ].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+
 function verFicha(d, nueva) {
   abierta = d;
-  const datos = [
-    ['Vinilo', d.vinilo.nombre + (d.vinilo.seguro ? '' : ' (Discogs no indica el color)')], ['Edición', d.vinilo.ediciones.join(', ')], ['País', d.pais],
-    ['Catálogo', d.catno], ['Género', d.generos.join(', ')],
-  ].filter(([, v]) => v);
   const repetido = nueva && estado.discos.some((x) => x.discogsId === d.discogsId && !x.ejemplo);
   abrir(`<article class="ficha">
     <div class="ambiente" aria-hidden="true">${d.portada ? imagen(d.portada) : ''}</div>
     <div class="mandos"><button class="flotante" data-accion="${nueva && resultados.length > 1 ? 'volver' : 'cerrar'}" aria-label="Volver"><svg><use href="#i-atras"/></svg></button>${nueva ? '' : '<button class="flotante ancha" data-accion="editar"><svg><use href="#i-lapiz"/></svg>Editar</button>'}</div>
-    <button class="escena" id="escena" data-accion="girar" aria-label="Parar o reanudar el giro del vinilo">${funda(d, true)}</button>
+    <button class="escena" id="escena" data-accion="separar" aria-expanded="false" aria-label="Sacar el disco de detrás de la portada">${funda(d, true)}</button>
     <div class="cuerpo"><p class="mono">${esc([d.anio, d.sello].filter(Boolean).join(' · '))}</p>
     <h2>${esc(d.titulo)}</h2><p class="artista">${esc(d.artista)}</p>
     <div class="bloque-valor" id="bloque-valor">${bloqueValor(d, nueva)}</div>
-    <dl>${datos.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <dl id="datos-ficha">${datosFicha(d)}</dl>
     <p class="nota" id="nota-etiqueta" role="status"></p>
     ${d.pistas.length ? `<details><summary>Canciones</summary><ol class="pistas">${d.pistas.map((p) => `<li><span>${esc(p.n)}</span>${esc(p.t)}<span>${esc(p.d)}</span></li>`).join('')}</ol></details>` : ''}
     <div class="acciones">${nueva ? `${repetido ? '<p class="tengo">Ya tienes esta edición en tu colección.</p>' : ''}<button class="boton ancho" data-accion="anadir">${repetido ? 'Añadir otra copia' : 'Añadir a mi colección'}</button>`
@@ -227,6 +230,10 @@ function verFicha(d, nueva) {
 }
 
 const enPantalla = (d) => hoja.open && abierta === d && $('escena');
+// Cambia el dibujo sin repetir la entrada ni mover el disco de donde esté.
+function repintarEscena(d) {
+  if (enPantalla(d)) { $('escena').innerHTML = funda(d, true); $('escena').classList.add('hecha'); }
+}
 const buscando = new Set();
 function notaEtiqueta(d) {
   if (!enPantalla(d)) return;
@@ -243,29 +250,33 @@ async function completar(d, nueva) {
   if (buscaEtiqueta) { buscando.add(d); notaEtiqueta(d); } else notaEtiqueta(d);
   const guardado = () => estado.discos.includes(d);
   const alDia = async () => {
-    if (nueva || !estado.clave || (d.fotos && d.master !== undefined && Date.now() - (d.visto || 0) <= 432e5)) return;
+    if (nueva || !estado.clave || (d.fotos && d.master !== undefined && d.vinilo.tamano && Date.now() - (d.visto || 0) <= 432e5)) return;
     try {
       const f = await D.leerFicha(d.discogsId, estado.clave);
+      const sinMedida = !d.vinilo.tamano;
       ponerPrecio(d, f);
       if (guardado()) { guardar(); pintar(); }
-      if (enPantalla(d)) $('bloque-valor').innerHTML = bloqueValor(d);
+      if (enPantalla(d)) {
+        $('bloque-valor').innerHTML = bloqueValor(d);
+        if (sinMedida) { $('datos-ficha').innerHTML = datosFicha(d); repintarEscena(d); }
+      }
     } catch { /* se queda el último precio conocido */ }
   };
   const precio = alDia();
   if (!buscaEtiqueta) return;
   try {
-    if (!d.fotos || d.master === undefined) await precio;
+    if (!d.fotos || d.master === undefined || !d.vinilo.tamano) await precio;
     const e = await buscarEtiqueta(d, estado.clave, (v) => {
       if (!mejorable()) return;
       d.etiqueta = v;
       if (guardado()) guardar();
-      if (enPantalla(d)) { $('escena').innerHTML = funda(d, true); notaEtiqueta(d); }
+      repintarEscena(d); notaEtiqueta(d);
     });
     const antes = d.etiqueta?.url;
     // Mientras tanto puede haberse elegido una a mano.
     if (mejorable()) { d.etiqueta = e || d.etiqueta || null; if (d.fotos) d.busca = 3; }
     if (guardado()) guardar();
-    if (d.etiqueta && d.etiqueta.url !== antes && enPantalla(d)) $('escena').innerHTML = funda(d, true);
+    if (d.etiqueta && d.etiqueta.url !== antes) repintarEscena(d);
   } catch {
     buscando.delete(d);
     if (enPantalla(d)) $('nota-etiqueta').textContent = 'No he podido buscar la foto de la etiqueta. Lo intentaré la próxima vez que abras este disco.';
@@ -273,10 +284,12 @@ async function completar(d, nueva) {
   }
   buscando.delete(d); notaEtiqueta(d);
 }
-function ponerPrecio(d, { precio, copias, visto, codigo, fotos, master }) {
+function ponerPrecio(d, { precio, copias, visto, codigo, fotos, master, vinilo }) {
   if (precio != null && d.precio != null && precio !== d.precio) d.precioAntes = d.precio;
   if (precio != null) d.precio = precio;
   Object.assign(d, { copias, visto, codigo, fotos, master });
+  // Los guardados antes de distinguir tamaños lo aprenden aquí; lo elegido a mano se respeta.
+  if (!d.vinilo.tamano) Object.assign(d.vinilo, { tamano: vinilo.tamano, claro: vinilo.claro });
 }
 
 /* ---------- Editar ---------- */
@@ -335,14 +348,17 @@ function ajustarEtiqueta(url) {
 }
 
 function pintarEditor() {
-  const { colores, patron } = abierta.vinilo;
+  const { colores, patron, tamano = 12 } = abierta.vinilo;
   $('editor').innerHTML = `<p class="nota">Elige hasta tres colores.</p><div class="muestras">${Object.entries(D.COLORES).map(([n, h]) =>
     `<button data-color="${n}" aria-pressed="${colores.includes(n)}"><i style="background:${h}"></i>${n}</button>`).join('')}</div>
-    <label class="campo"><span>Acabado</span><select id="patron">${Object.entries(D.PATRONES).map(([id, n]) => `<option value="${id}"${id === patron ? ' selected' : ''}>${n ? n[0].toUpperCase() + n.slice(1) : 'Liso'}</option>`).join('')}</select></label>`;
+    <label class="campo"><span>Acabado</span><select id="patron">${Object.entries(D.PATRONES).map(([id, n]) => `<option value="${id}"${id === patron ? ' selected' : ''}>${n ? n[0].toUpperCase() + n.slice(1) : 'Liso'}</option>`).join('')}</select></label>
+    <label class="campo"><span>Tamaño</span><select id="tamano">${[...new Set([12, 10, 7, tamano])].map((n) => `<option value="${n}"${n === tamano ? ' selected' : ''}>${String(n).replace('.', ',')} pulgadas${n === 12 ? ' (LP)' : n === 7 ? ' (single)' : ''}</option>`).join('')}</select></label>`;
 }
 function cambiarVinilo(colores, patron) {
-  abierta.vinilo = { ...abierta.vinilo, colores, patron, seguro: true, nombre: D.nombreVinilo(colores, patron) };
-  guardar(); pintar(); pintarEditor();
+  abierta.vinilo = { ...abierta.vinilo, colores, patron, claro: patron !== 'liso' && !!abierta.vinilo.claro, seguro: true, nombre: D.nombreVinilo(colores, patron) };
+  guardar(); pintar(); pintarEditor(); pintarMuestra();
+}
+function pintarMuestra() {
   const m = dentro.querySelector('.muestra-etiqueta'); if (m) m.innerHTML = funda(abierta, true);
 }
 
@@ -379,7 +395,7 @@ async function buscar(promesa, que) {
 }
 function verResultados() {
   abrir(cabecera('¿Cuál es el tuyo?') + `<p class="nota">Hay ${resultados.length} ediciones. Fíjate en el color del disco, el país y el año.</p><ul class="lista">${resultados.map((d) => `<li><button class="fila" data-resultado="${Number(d.discogsId)}">${funda(d)}
-    <span class="datos"><strong>${esc(d.titulo)}</strong><em>${esc(d.artista)}</em>${d.vinilo.seguro ? lineaColor(d) : '<span class="color">Color sin indicar</span>'}<em>${esc([d.anio, d.pais, d.catno].filter(Boolean).join(', '))}</em>${estado.discos.some((x) => x.discogsId === d.discogsId) ? '<span class="color tengo">Ya lo tienes</span>' : ''}</span></button></li>`).join('')}</ul>`);
+    <span class="datos"><strong>${esc(d.titulo)}</strong><em>${esc(d.artista)}</em>${d.vinilo.seguro ? lineaColor(d) : '<span class="color">Color sin indicar</span>'}<em>${esc([medida(d), d.anio, d.pais, d.catno].filter(Boolean).join(', '))}</em>${estado.discos.some((x) => x.discogsId === d.discogsId) ? '<span class="color tengo">Ya lo tienes</span>' : ''}</span></button></li>`).join('')}</ul>`);
 }
 // Lee la ficha y busca su etiqueta por adelantado, para que al tocar una edición ya esté lista.
 const preparadas = new Map();
@@ -514,7 +530,7 @@ function sanear(d) {
     generos: textos(d.generos), portada: String(d.portada || '').startsWith('https://') ? d.portada : '', precio: num(d.precio), precioAntes: num(d.precioAntes), pagado: num(d.pagado), visto: num(d.visto), copias: num(d.copias), codigo: String(txt(d.codigo)),
     ...(vale ? { etiqueta: { url: e.url, x: e.x, y: e.y, r: e.r, a: e.a, ...(e.entera && { entera: true }), ...(e.otra && { otra: true, de: String(txt(e.de)) }) } } : {}), alta: num(d.alta) || Date.now(),
     pistas: (Array.isArray(d.pistas) ? d.pistas : []).map((p) => ({ n: txt(p?.n), t: txt(p?.t), d: txt(p?.d) })),
-    vinilo: { colores, patron, seguro: !!v.seguro, ediciones: textos(v.ediciones), nombre: D.nombreVinilo(colores, patron) },
+    vinilo: { colores, patron, seguro: !!v.seguro, claro: !!v.claro, ...(num(v.tamano) >= 5 && v.tamano <= 16 && { tamano: v.tamano }), ediciones: textos(v.ediciones), nombre: D.nombreVinilo(colores, patron) },
   };
 }
 async function importar(archivo) {
@@ -540,7 +556,7 @@ const ACCIONES = {
   seleccionar: () => { eligiendo = eligiendo ? null : new Set(); pintar(); },
   quitarElegidos: () => quitar(estado.discos.filter((d) => eligiendo.has(d.id))),
   enDiscogs: () => porTexto($('buscar').value.trim()),
-  girar: () => $('escena').classList.toggle('quieto'),
+  separar: (b) => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')),
   sinEtiqueta: () => { abierta.etiqueta = null; abierta.busca = 3; guardar(); verFicha(abierta); },
   otraVez: () => { delete abierta.etiqueta; delete abierta.busca; guardar(); verFicha(abierta); },
 };
@@ -581,6 +597,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'orden') { estado.orden = t.value; guardar(); pintar(); }
   if (t.id === 'pagado') guardarPagado();
   if (t.id === 'patron') cambiarVinilo(abierta.vinilo.colores, t.value);
+  if (t.id === 'tamano') { abierta.vinilo.tamano = Number(t.value); guardar(); pintar(); pintarMuestra(); }
   if (t.id === 'nombre') { estado.nombre = t.value.trim() || inicial.nombre; guardar(); pintar(); }
   if (t.id === 'importar' && t.files[0]) { importar(t.files[0]); t.value = ''; }
   if (t.id === 'foto' && t.files[0]) {

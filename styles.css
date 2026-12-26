@@ -93,7 +93,10 @@ h1,h2,h3{font-weight:560;letter-spacing:-.01em;text-wrap:balance}
 .fila[aria-pressed=true] .cubierta::after{background:var(--papel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1a16' stroke-width='3'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E")}
 .fila.nueva{animation:nueva 2.200s ease-out}
 @keyframes nueva{0%,40%{background:#3a3222}}
-.funda{position:relative;display:block;width:88px;height:88px}
+/* --r: radio de la etiqueta respecto al del disco. --sf y --sd: cuánto se apartan funda y disco para verse lado a lado. */
+.funda{--r:36%;--sf:-6.4%;--sd:25%;position:relative;display:block;width:88px;height:88px}
+.funda.p10{--r:43%;--sf:-12.8%;--sd:29.200%}
+.funda.p7{--r:52%;--sf:-18%;--sd:34.200%}
 .funda .cubierta{position:absolute;inset:0;z-index:1;background:#303035;box-shadow:2px 3px 10px #0008;overflow:hidden;display:grid;place-items:center;font-size:12px;color:var(--papel-2);text-align:center}
 .funda img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .funda .disco{position:absolute;top:4%;left:38%;width:92%}
@@ -111,13 +114,13 @@ h1,h2,h3{font-weight:560;letter-spacing:-.01em;text-wrap:balance}
 /* Disco: el fondo lo pone disco.js según el color real. Gira .giro; el brillo se queda quieto. */
 .disco{display:block;isolation:isolate;aspect-ratio:1;border-radius:50%;position:relative;overflow:hidden;box-shadow:0 2px 10px #0007}
 .giro{position:absolute;inset:0;border-radius:50%;overflow:hidden}
-.disco::before{content:"";position:absolute;inset:0;z-index:1;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff2b,inset 0 0 12px #0005;background:
-  conic-gradient(from 30deg,#fff0 0 6%,#ffffff42 12%,#fff0 18% 54%,#ffffff30 62%,#fff0 70%),
-  repeating-radial-gradient(circle,#0000 0 1.500px,#0000001c 1.500px 2.500px);
-  -webkit-mask:radial-gradient(circle closest-side,#0000 34%,#000 34.500%);mask:radial-gradient(circle closest-side,#0000 34%,#000 34.500%)}
+.disco::before{content:"";position:absolute;inset:0;z-index:1;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff40;background:
+  conic-gradient(from -20deg,#fff0,#ffffff4d 17deg,#fff0 38deg 160deg,#ffffff24 188deg,#fff0 220deg),
+  radial-gradient(circle closest-side,#0000 84%,#0000001f 94%,#00000057);
+  -webkit-mask:radial-gradient(circle closest-side,#0000 var(--r),#000 calc(var(--r) + .5%));mask:radial-gradient(circle closest-side,#0000 var(--r),#000 calc(var(--r) + .5%))}
 .disco.foto::before{-webkit-mask:none;mask:none;background:conic-gradient(from 30deg,#fff0 0 6%,#ffffff30 12%,#fff0 18% 54%,#ffffff24 62%,#fff0 70%)}
 .disco::after{content:"";position:absolute;z-index:1;inset:48.600%;border-radius:50%;background:var(--fondo);box-shadow:0 0 0 1px #0004}
-.galleta{position:absolute;inset:33.200%;border-radius:50%;overflow:hidden;background:var(--papel);box-shadow:0 0 0 1px #0003}
+.galleta{position:absolute;inset:calc(50% - var(--r)/2);border-radius:50%;overflow:hidden;background:var(--papel);box-shadow:0 0 0 1px #0003}
 .galleta.entera{inset:0;background:none}
 .funda .galleta img,.hueco img{position:absolute;inset:auto;max-width:none;object-fit:fill}
 .funda .galleta img:not([style]){inset:0;width:100%;height:100%;object-fit:cover}
@@ -197,14 +200,16 @@ h1,h2,h3{font-weight:560;letter-spacing:-.01em;text-wrap:balance}
 @media (min-width:640px){.ambiente{inset-inline:calc(300px - 50vw)}}
 .mandos{position:relative;z-index:2;display:flex;justify-content:space-between}
 .escena{position:relative;display:block;width:calc(100% + 40px);margin:-4px -20px 0;aspect-ratio:1/.74;overflow:hidden}
-.escena .funda{position:absolute;left:12%;top:14%;width:47%;height:auto;aspect-ratio:1}
+.escena .funda{position:absolute;left:14.500%;top:14%;width:47%;height:auto;aspect-ratio:1;transition:transform .7s cubic-bezier(.3,.8,.2,1)}
 .escena .cubierta{border-radius:10px;box-shadow:0 10px 30px #0009,0 0 0 1px #ffffff26}
-.escena .funda .disco{width:119%;top:-9.500%;left:59%;box-shadow:0 10px 34px #0009;animation:sale .8s cubic-bezier(.2,.8,.2,1)}
-.escena .disco::before{background:conic-gradient(from 30deg,#fff0 0 6%,#ffffff42 12%,#fff0 18% 54%,#ffffff30 62%,#fff0 70%),repeating-radial-gradient(circle,#0000 0 2px,#0000000d 2px 3px);box-shadow:inset 0 0 0 1.500px #0008,inset 0 0 22px #0006}
+.escena .funda .disco{width:120%;top:-10%;left:31%;box-shadow:0 10px 34px #0009;transition:transform .7s cubic-bezier(.3,.8,.2,1);animation:sale .8s cubic-bezier(.2,.8,.2,1)}
+.escena .disco::before{box-shadow:inset 0 0 0 1px #0006}
+.escena.hecha .funda .disco{animation:none}
+.escena[aria-expanded=true] .funda{transform:translateX(var(--sf))}
+.escena[aria-expanded=true] .funda .disco{transform:translateX(var(--sd))}
 .escena .giro{animation:gira 5s linear infinite}
-.escena.quieto .giro{animation-play-state:paused}
 @keyframes gira{to{transform:rotate(360deg)}}
-@keyframes sale{from{left:-5%}}
+@keyframes sale{from{transform:translateX(-24%)}}
 .cuerpo{position:relative}
 .ficha h2{font-size:33px;font-weight:700;line-height:1.1;margin-top:4px;overflow-wrap:anywhere}
 .artista{font-style:italic;color:var(--papel-2);font-size:19px;margin-top:5px}
@@ -266,4 +271,4 @@ h1,h2,h3{font-weight:560;letter-spacing:-.01em;text-wrap:balance}
 .toast button{font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;min-height:32px}
 
 @media (max-width:370px){.fila{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}.lista .funda{width:76px;height:76px}.fichas{gap:5px;padding-inline:6px}.fichas button{padding:0 8px;letter-spacing:0;gap:4px;font-size:11px}.total{font-size:54px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

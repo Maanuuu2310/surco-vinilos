@@ -103,14 +103,15 @@ export async function otrasVersiones(d, clave) {
   let lista;
   if (d.master) {
     const { versions = [] } = await pedir(`/masters/${d.master}/versions`, { format: 'Vinyl', per_page: 100 }, clave);
-    lista = versions.map((v) => ({ id: v.id, sello: v.label, anio: String(v.released || '').slice(0, 4) }));
+    lista = versions.map((v) => ({ id: v.id, sello: v.label, anio: String(v.released || '').slice(0, 4), tamano: leerTamano(v.format || '') }));
   } else {
     // Discogs no ha agrupado este disco con sus versiones: se buscan por artista y título.
     const igual = (t) => String(t).normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
     const { results = [] } = await pedir('/database/search', { ...soloVinilo, artist: d.artista, release_title: d.titulo }, clave);
-    lista = results.map(resumirResultado).filter((r) => igual(r.titulo) === igual(d.titulo)).map((r) => ({ id: r.discogsId, sello: r.sello, anio: r.anio }));
+    lista = results.map(resumirResultado).filter((r) => igual(r.titulo) === igual(d.titulo)).map((r) => ({ id: r.discogsId, sello: r.sello, anio: r.anio, tamano: r.vinilo.tamano }));
   }
-  const puntos = (v) => (d.sello && String(v.sello || '').toLowerCase().includes(d.sello.toLowerCase()) ? 2 : 0) + (v.anio && String(v.anio) === String(d.anio) ? 1 : 0);
+  // La etiqueta de un single no es la del LP: primero las del mismo tamaño.
+  const puntos = (v) => (v.tamano === d.vinilo.tamano ? 4 : 0) + (d.sello && String(v.sello || '').toLowerCase().includes(d.sello.toLowerCase()) ? 2 : 0) + (v.anio && String(v.anio) === String(d.anio) ? 1 : 0);
   return lista.filter((v) => v.id && v.id !== d.discogsId).sort((a, b) => puntos(b) - puntos(a)).map((v) => v.id);
 }
 
@@ -161,6 +162,12 @@ export function nombreVinilo(colores, patron) {
   return PATRONES[patron] && !soloClaro ? `${base}, ${PATRONES[patron]}` : base;
 }
 
+// Pulgadas de un vinilo: 7 (single), 10 o 12. Si Discogs no lo dice, es un LP normal.
+export function leerTamano(texto) {
+  const medidas = [...String(texto).matchAll(/(\d+(?:\.\d+)?)\s?(?:"|″|”|''|-?inch\b)/gi)].map((m) => Number(m[1])).filter((n) => n >= 5 && n <= 16);
+  return /\bLP\b/.test(texto) ? Math.max(12, ...medidas) : medidas.length ? Math.max(...medidas) : 12;
+}
+
 export function leerVinilo(formatos) {
   const vinilos = formatos.filter((f) => /vinyl|lathe|flexi|shellac/i.test(f.name || ''));
   const usados = vinilos.length ? vinilos : formatos;
@@ -169,7 +176,10 @@ export function leerVinilo(formatos) {
   const texto = usados.flatMap((f) => (f.text || '').split(/[,;]/))
     .filter((t) => !/label|sleeve|cover|jacket|\bobi\b|sticker|lettering|print|poster/i.test(t)).join(' , ');
 
-  let colores = [...new Set((texto.match(BUSCA_COLOR) || []).map(colorDe))];
+  // En «Translucent Red Marble» no es un color más, sino cómo es el rojo.
+  const tintes = texto.replace(/\b(?:translucent|transparent)\s+(?=(\w+))/gi, (t, sig) => (sig.match(BUSCA_COLOR) ? '' : t))
+    .replace(/(\w+)\s+(?:translucent|transparent)\b/gi, (t, ant) => (ant.match(BUSCA_COLOR) ? ant : t));
+  let colores = [...new Set((tintes.match(BUSCA_COLOR) || []).map(colorDe))];
   const traslucido = /transl|transpar|clear|see.?through|crystal/i.test(texto);
   const mezcla = /splatter|marble|swirl|smoke|galaxy|half|split|\bin\b|\bwith\b|w\/|\/|&|\+/i.test(texto);
   if (colores.length > 1 && !mezcla) colores = colores.filter((c) => c !== 'Transparente');
@@ -185,6 +195,10 @@ export function leerVinilo(formatos) {
   const seguro = colores.length > 0 || patron === 'foto';
   if (!colores.length) colores = [patron === 'brilla' ? 'Menta' : 'Negro'];
   colores = colores.slice(0, 3);
+  // Con varios discos (un LP con un single de regalo) manda el mayor.
+  const tamano = Math.max(...(usados.length ? usados : [{}]).map((f) => leerTamano([...(f.descriptions || []), f.text || ''].join(' | '))));
+  // En una mezcla, «clear» suele ser solo uno de los colores; «translucent» se refiere al disco entero.
+  const claro = colores.length > 0 && /transl|transpar|see.?through/i.test(texto);
   const ediciones = EDICIONES.filter(([re]) => re.test(descripciones + ' | ' + usados.map((f) => f.text || '').join(' '))).map(([, n]) => n);
-  return { colores, patron, nombre: nombreVinilo(colores, patron), seguro, ediciones, original: usados.map((f) => f.text).filter(Boolean).join(' · ') };
+  return { colores, patron, nombre: nombreVinilo(colores, patron), seguro, tamano, claro, ediciones, original: usados.map((f) => f.text).filter(Boolean).join(' · ') };
 }

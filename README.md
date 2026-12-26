@@ -13,6 +13,8 @@ La clave se queda en tu aparato. No la escribas en ningún archivo ni la subas a
 - **Escanear:** apunta al código de barras de la funda. Si hay varias ediciones con el mismo código, elige la tuya por color, país y año.
 - **Escribir:** para discos sin código de barras. Busca por artista y título, o por número de catálogo.
 - **Color:** sale de Discogs. Si no lo indica, el vinilo aparece como negro. Se cambia en su ficha.
+- **Tamaño:** distingue los LP de 12 pulgadas, los de 10 y los singles de 7, que se dibujan con la etiqueta más grande. También sale de Discogs y se cambia en Editar.
+- **Ver el disco:** en la ficha asoma detrás de la portada. Al tocarlo se ponen lado a lado, y al volver a tocar se juntan.
 - **Precio:** es el más bajo en venta en Discogs, no una tasación. Al abrir un disco se actualiza si tiene más de 12 horas.
 - **Rentabilidad:** en la ficha, toca Editar y escribe lo que pagaste.
 - **Etiqueta del disco:** la app la busca sola entre las fotos de Discogs (las lee a través de images.weserv.nl, porque Discogs no permite hacerlo directamente), después entre las de otras versiones del mismo disco (hasta 12, primero las del mismo sello y año) y, si no hay ninguna, en MusicBrainz y Cover Art Archive. Si no la encuentra usa la portada, y en Editar puedes elegir una foto de Discogs y encajarla.
