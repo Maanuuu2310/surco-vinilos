@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Surco · Mi colección de vinilos</title>
+<meta name="description" content="Registra tus vinilos escaneando el código de barras.">
+<meta name="theme-color" content="#19191b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Surco">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="iconos/180.png">
+<link rel="icon" href="iconos/180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..650;1,9..144,400..500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<main id="coleccion" class="vista">
+  <header class="barra">
+    <label class="buscador">
+      <svg><use href="#i-lupa"/></svg>
+      <span class="oculto">Buscar en tu colección</span>
+      <input id="buscar" type="search" placeholder="Busca en tu colección" autocomplete="off" enterkeyhint="search">
+    </label>
+    <button class="redondo" id="abrir-ajustes" aria-label="Ajustes"><svg><use href="#i-ajustes"/></svg></button>
+  </header>
+
+  <section class="portada" aria-label="Resumen de tu colección">
+    <div class="anillos" id="anillos" aria-hidden="true"></div>
+    <div class="galleta">
+      <h1 id="nombre-coleccion"></h1>
+      <p class="total" id="total"></p>
+      <p class="cuenta" id="cuenta"></p>
+    </div>
+  </section>
+  <p class="aclaracion" id="aclaracion"></p>
+
+  <div class="aviso" id="aviso-ejemplos" hidden>
+    <p>Estos vinilos son de ejemplo.</p>
+    <button class="enlace" id="quitar-ejemplos">Quitarlos</button>
+  </div>
+
+  <div class="controles" id="controles">
+    <div class="fichas" id="fichas" role="group" aria-label="Filtrar por tipo de vinilo"></div>
+    <label class="orden">
+      <svg><use href="#i-orden"/></svg><span class="oculto">Ordenar por</span>
+      <select id="orden">
+        <option value="alta">Recientes</option>
+        <option value="precio">Valor</option>
+        <option value="artista">Artista</option>
+        <option value="titulo">Título</option>
+        <option value="anio">Año</option>
+      </select>
+    </label>
+  </div>
+
+  <ul class="lista" id="lista"></ul>
+  <div class="vacio" id="vacio" hidden></div>
+</main>
+
+<main id="escanear" class="vista" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div class="velo" aria-hidden="true"></div>
+  <header class="barra-escaner">
+    <div class="modos" role="group" aria-label="Cómo buscar">
+      <button data-modo="codigo" aria-pressed="true">Escanear</button>
+      <button data-modo="texto" aria-pressed="false">Escribir</button>
+    </div>
+    <button class="redondo" id="linterna" aria-label="Linterna" aria-pressed="false" hidden><svg><use href="#i-linterna"/></svg></button>
+  </header>
+
+  <section class="zona" id="zona-codigo">
+    <h1>Alinea el código de barras aquí</h1>
+    <div class="marco" id="marco"><i></i></div>
+    <p class="estado" id="estado" role="status"></p>
+    <button class="boton" id="activar-camara" hidden>Activar la cámara</button>
+    <label class="boton suave" id="hacer-foto"><svg><use href="#i-camara"/></svg>Usar una foto<input type="file" accept="image/*" id="foto" class="oculto"></label>
+  </section>
+
+  <section class="zona-texto" id="zona-texto" hidden>
+    <h1>¿Qué disco es?</h1>
+    <p>Para vinilos sin código de barras. Escribe el artista y el título, o el número de catálogo del lomo.</p>
+    <form id="form-texto">
+      <label class="buscador">
+        <svg><use href="#i-lupa"/></svg><span class="oculto">Artista, título o número de catálogo</span>
+        <input id="texto" type="search" placeholder="Artista y título" autocomplete="off" enterkeyhint="search" required>
+      </label>
+      <button class="boton">Buscar en Discogs</button>
+    </form>
+  </section>
+</main>
+
+<nav class="pestanas" aria-label="Principal">
+  <button data-vista="coleccion" aria-current="page"><svg><use href="#i-coleccion"/></svg>Colección</button>
+  <button data-vista="escanear"><svg><use href="#i-escaner"/></svg>Escanear</button>
+</nav>
+
+<dialog class="hoja" id="hoja"><div class="hoja-dentro" id="hoja-dentro" tabindex="-1" autofocus></div></dialog>
+<div class="toast" id="toast" role="status" hidden><span></span><button></button></div>
+
+<svg hidden>
+  <defs>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+    <symbol id="i-orden" viewBox="0 0 24 24"><path d="M8 5v14m0 0-3.5-3.5M8 19l3.5-3.5M16 19V5m0 0-3.5 3.5M16 5l3.5 3.5"/></symbol>
+    <symbol id="i-coleccion" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4v16M16 4.5l4 15"/></symbol>
+    <symbol id="i-escaner" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7"/></symbol>
+    <symbol id="i-linterna" viewBox="0 0 24 24"><path d="M7 3h10v4l-2.5 3.5V20a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-9.500L7 7zM7 7h10M12 13v2"/></symbol>
+    <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.300"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+
+<noscript>Esta aplicación necesita JavaScript para funcionar.</noscript>
+<script src="lib/zxing-reader.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
